@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0f1d">
+  <!-- ホーム画面アプリ（PWA）設定: 見た目は変えずにアプリとして起動できるようにする -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="iroironote">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <script src="/pwa.js" defer></script>
+
+  <meta name="referrer" content="no-referrer">
+  <title>若雪幸せTube · 自ドメイン再生プレイヤー</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0a0f1d;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: calc(14px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) 14px calc(20px + env(safe-area-inset-left, 0px));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 17px;
+      font-weight: 800;
+      color: #38bdf8;
+      letter-spacing: 0.5px;
+    }
+    .main-wrap {
+      flex: 1;
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px 16px calc(40px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* 検索バー */
+    .search-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+    .search-row input {
+      flex: 1;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px 16px;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+    .search-row input:focus { border-color: #38bdf8; }
+    .search-row button {
+      background: #0284c7;
+      color: #fff;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* プレイヤー枠 */
+    .player-card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 24px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    }
+    /* aspect-ratio / flex に頼らず padding-top で 16:9 を作る。
+       iPhone Safari では aspect-ratio と height:100% の組み合わせで
+       ビデオ要素の高さが 0 になり「音だけ聞こえて映像が出ない」ことがある。 */
+    .video-wrap {
+      width: 100%;
+      background: #000;
+      position: relative;
+      height: 0;
+      padding-top: 56.25%;
+      overflow: hidden;
+    }
+    video {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+      outline: none;
+      display: block;
+    }
+    .player-info {
+      padding: 16px 20px;
+    }
+    .video-title {
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+    .video-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      color: #94a3b8;
+      font-size: 13px;
+    }
+    .player-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    .ctrl-btn {
+      background: #1e293b;
+      color: #f1f5f9;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 動画グリッド */
+    .section-title {
+      font-size: 16px;
+      font-weight: bold;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #cbd5e1;
+    }
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+    .video-card {
+      background: #161e2e;
+      border: 1px solid #283548;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .video-card:hover {
+      border-color: #38bdf8;
+      transform: translateY(-2px);
+    }
+    .thumb-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #1e293b;
+      position: relative;
+      overflow: hidden;
+    }
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .card-body {
+      padding: 10px 12px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+    .card-author {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    /* iOS Safari が自動再生を拒否したときの「タップして再生」ボタン。
+       アプリ内のボタンなので、押した瞬間に play() を呼べば必ず再生できる。 */
+    #tapToPlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(2, 6, 23, 0.45);
+      border: 0;
+      z-index: 20;
+      cursor: pointer;
+    }
+    #tapToPlay span {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 700;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+    }
+    #tapToPlay .tap-icon {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      background: rgba(2, 132, 199, 0.92);
+      border: 2px solid rgba(255,255,255,0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      padding-left: 4px;
+    }
+
+    /* 再生できなかったときの案内（プレイヤー内に出す・外部へは飛ばさない） */
+    .player-notice {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 20px;
+      background: rgba(2, 6, 23, 0.92);
+      z-index: 30;
+      font-size: 13px;
+      line-height: 1.7;
+      color: #cbd5e1;
+    }
+    .player-notice strong { color: #f8fafc; font-size: 15px; }
+    .notice-btn {
+      background: #0284c7;
+      color: #fff;
+      border: 0;
+      border-radius: 10px;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .notice-btn.ghost { background: #1e293b; border: 1px solid #334155; }
+
+    /* 緊急回避 */
+    #panicOverlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: #f8fafc;
+      color: #1e293b;
+      z-index: 2147483647;
+      display: none;
+      flex-direction: column;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", sans-serif;
+    }
+    .panic-header {
+      background: #0284c7;
+      color: #fff;
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    .panic-body {
+      flex: 1;
+      padding: 24px 20px;
+      overflow-y: auto;
+      max-width: 800px;
+      margin: 0 auto;
+      width: 100%;
+      line-height: 1.8;
+      font-size: 15px;
+    }
+    .panic-body h2 { font-size: 20px; margin-bottom: 12px; color: #0f172a; border-bottom: 2px solid #0284c7; padding-bottom: 6px; }
+
+    /* ===== スマホ幅（iPhone 390px など）=====
+       ヘッダーのボタンが折り返して潰れ、ロゴが2行になっていたため、
+       1行に収まるよう縮小・省略する。 */
+    .lbl-short { display: none; }
+    @media (max-width: 520px) {
+      header {
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+        gap: 6px;
+      }
+      .logo {
+        font-size: 15px;
+        gap: 6px;
+        min-width: 0;
+        flex-shrink: 1;
+      }
+      .logo > span:last-child {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .head-links {
+        gap: 4px !important;
+        flex-shrink: 0;
+      }
+      .head-links a,
+      .head-links button {
+        padding: 5px 7px !important;
+        font-size: 11px !important;
+        white-space: nowrap;
+      }
+      .lbl-full { display: none; }
+      .lbl-short { display: inline; }
+      .main-wrap { padding: 14px 12px calc(32px + env(safe-area-inset-bottom, 0px)); }
+      .search-row { gap: 8px; }
+      .search-row input { padding: 11px 12px; font-size: 14px; min-width: 0; }
+      .search-row button {
+        padding: 0 12px;
+        font-size: 16px;
+        flex-shrink: 0;
+        white-space: nowrap;
+        min-width: 46px;
+      }
+      .search-row button .btn-label { display: none; }
+      .player-card { padding: 10px; }
+      .video-title { font-size: 15px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a class="logo" href="/sns.html" title="ホーム（SNS）へもどる" style="text-decoration:none; cursor:pointer; position:relative;">
+      <span aria-hidden="true" style="position:absolute; left:-13px; top:50%; transform:translateY(-50%); font-size:15px; font-weight:800; opacity:0.55;">‹</span>
+      <span>❄️</span>
+      <span>若雪幸せTube</span>
+    </a>
+    <div class="head-links" style="display:flex; gap:8px; align-items:center;">
+      <a href="/tensai-proxy/" style="color:#f8fafc; text-decoration:none; font-size:12px; font-weight:600; padding:6px 10px; background:#1e293b; border-radius:8px;"><span class="lbl-full">⚡ 天才プロキシ</span><span class="lbl-short">⚡ プロキシ</span></a>
+      <a href="/music/" style="color:#f8fafc; text-decoration:none; font-size:12px; font-weight:600; padding:6px 10px; background:#1e293b; border-radius:8px;"><span class="lbl-full">🎵 ミュージック</span><span class="lbl-short">🎵 音楽</span></a>
+      <button onclick="toggleStealth()" style="background:#dc2626; color:#fff; border:0; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:bold; cursor:pointer; white-space:nowrap;">
+        🚨<span class="lbl-full"> 緊急回避</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <div class="search-row">
+      <input type="text" id="searchInput" placeholder="動画名・曲名・ゲーム・アニメなどを検索…" onkeydown="if(event.key==='Enter') searchVideos()">
+      <button onclick="searchVideos()">🔍<span class="btn-label"> 検索</span></button>
+    </div>
+
+    <!-- 自ドメインプレイヤー -->
+    <div class="player-card">
+      <div class="video-wrap" id="playerWrap">
+        <video id="mp4Video" controls playsinline webkit-playsinline preload="auto" x5-playsinline style="z-index:2;"></video>
+        <!-- 音声が別トラックのとき用。display:none だと iOS が再生を止めることがあるので
+             1px の見える要素として置いておく（音声セッションはこちらが持つ） -->
+        <audio id="syncAudio" playsinline preload="auto" style="position:absolute; left:0; bottom:0; width:1px; height:1px; opacity:0.01; z-index:0;" aria-hidden="true"></audio>
+        <button id="tapToPlay" type="button" aria-label="タップして再生">
+          <span><i class="tap-icon">▶</i>タップして再生</span>
+        </button>
+        <iframe id="tubeFrame" src="about:blank" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation allow-modals" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="no-referrer" allowfullscreen style="position:absolute; top:0; left:0; width:100%; height:100%; border:0; display:none; z-index:1;"></iframe>
+        <div class="player-notice" id="playerNotice">
+          <strong id="noticeTitle">この動画は直接再生できませんでした</strong>
+          <div id="noticeBody">通信が混み合っているか、この動画の配信URLを取得できませんでした。</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+            <button class="notice-btn" id="noticeRetry">🔁 もう一度読み込む</button>
+            <button class="notice-btn ghost" onclick="switchPlayerMode('embed')">🎥 埋め込みモードへ</button>
+          </div>
+        </div>
+      </div>
+      <div class="player-info">
+        <div class="video-title" id="currentTitle">若雪幸せTube (自ドメイン再生プレイヤー)</div>
+        <div class="video-meta">
+          <span id="currentAuthor">動画を選択してください</span>
+          <span id="currentViews"></span>
+          <span id="currentStatus" style="color:#38bdf8; font-weight:bold; margin-left:8px;">✨ 準備完了</span>
+        </div>
+        <div class="player-controls">
+          <button class="ctrl-btn" id="btnModeMp4" onclick="switchPlayerMode('mp4')" style="background:#0284c7; font-weight:bold;">🎬 MP4直接再生</button>
+          <button class="ctrl-btn" id="btnModeEmbed" onclick="switchPlayerMode('embed')">🎥 埋め込み再生</button>
+          <button class="ctrl-btn" id="btnModeEdu" onclick="switchPlayerMode('edu')">🎓 学校iPad (Education)</button>
+          <button class="ctrl-btn" id="btnModeSia" onclick="switchPlayerMode('shiatube')">⚡ しあTube</button>
+          <button class="ctrl-btn" id="btnModeWakame" onclick="switchPlayerMode('wakametube')">🥬 わかめTube</button>
+          <button class="ctrl-btn" id="btnModeYuki" onclick="switchPlayerMode('yukitube')">❄️ YukiTube</button>
+          <button class="ctrl-btn" id="btnModeYtPlus" onclick="switchPlayerMode('youtubeplus')">➕ YouTube＋</button>
+          <button class="ctrl-btn" onclick="openTensaiProxy()">🌐 天才プロキシで開く</button>
+          <button class="ctrl-btn" onclick="openExternalPip()">⛶ 別タブ全画面</button>
+          <button class="ctrl-btn" onclick="copyShareUrl()">📋 共有</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <span>🔥</span>
+      <span id="resultsHeader">おすすめ & トレンド動画</span>
+    </div>
+
+    <div class="video-grid" id="videoGrid">
+      <!-- カード動的挿入 -->
+    </div>
+  </main>
+
+  <!-- 緊急回避オーバーレイ（英語学習ノート） -->
+  <div id="panicOverlay">
+    <div class="panic-header">
+      <span>📝 英語コミュニケーション Reading & Grammar</span>
+      <button onclick="toggleStealth()" style="background:#0369a1; color:#fff; border:0; border-radius:4px; padding:4px 10px; cursor:pointer;">復帰</button>
+    </div>
+    <div class="panic-body">
+      <h2>Lesson 5: Advances in Artificial Intelligence</h2>
+      <p>Recent developments in natural language processing have enabled computers to understand human context with unprecedented accuracy. Scientists emphasize that these algorithms do not possess consciousness, but rather process statistical patterns.</p>
+      <p><strong>重要構文:</strong> not only A but also B / enable + O + to-V / with unprecedented accuracy</p>
+    </div>
+  </div>
+
+  <script>
+    const INITIAL_VIDEOS = [
+      { id: "dQw4w9WgXcQ", title: "人気ミュージックビデオ · 4K", author: "Official Music", views: "15億回" },
+      { id: "P7p3yW5Gg4U", title: "ブロスタ世界大会ハイライト 2026", author: "Brawl Esports", views: "240万回" },
+      { id: "jfKfPfyJRdk", title: "作業用BGM · 集中できるチルビート 1時間", author: "Lofi Beats", views: "320万回" },
+      { id: "fJ9rUzIMcZQ", title: "QUEEN - Bohemian Rhapsody (Official Video)", author: "Queen Official", views: "17億回" },
+      { id: "kJQP7kiw5Fk", title: "Luis Fonsi - Despacito ft. Daddy Yankee", author: "Luis Fonsi", views: "83億回" }
+    ];
+
+    let currentVideoId = "";
+    // ⭐ 既定は「自ドメイン内で完結するMP4直接再生」。
+    // YouTube埋め込みを初期値にすると、学校iPadではYouTube側（外部ドメイン）を読みに行って
+    // フィルター画面へ飛ばされるため、最初から自ドメイン再生にする。
+    let currentMode = "mp4";
+    let currentEduEmbedUrl = "";
+    let liveEduParam = "";
+    // 本体(mokori00)が寝ている・落ちている時は予備ミラー(japanese-japan)で同じAPIを叩く
+    const API_CANDIDATES = ["https://mokori01.onrender.com", "https://filterexit.onrender.com"];
+    let API_BASE = API_CANDIDATES[0];
+
+    async function apiFetch(path, { timeout = 20000, ...options } = {}) {
+      let lastError = null;
+      for (const base of API_CANDIDATES) {
+        try {
+          const res = await fetch(base + path, { ...options, signal: AbortSignal.timeout(timeout) });
+          API_BASE = base;
+          if (res.ok || (res.status >= 400 && res.status < 500)) return res;
+          lastError = new Error(`HTTP ${res.status}`);
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      throw lastError || new Error("API unreachable");
+    }
+
+    // 外部APIの動画名・作者名には何が入っているか分からないので、HTMLに埋める前に必ず無害化する
+    function esc(v) {
+      return String(v == null ? "" : v)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+    // 埋め込み系は必ず自ドメインのプロキシ経由で読む（外部ドメインを直接読ませない）
+    const proxied = (u) => `${API_BASE}/api/proxy?url=${encodeURIComponent(u)}`;
+
+    const mp4Video = document.getElementById("mp4Video");
+    const syncAudio = document.getElementById("syncAudio");
+    const mediaStatus = document.getElementById("currentStatus");
+    const noticeEl = document.getElementById("playerNotice");
+    const frameEl = document.getElementById("tubeFrame");
+
+    function setMp4Status(message) {
+      if (mediaStatus) mediaStatus.textContent = message;
+    }
+    function showNotice(title, body) {
+      document.getElementById("noticeTitle").textContent = title;
+      document.getElementById("noticeBody").innerHTML = body;
+      noticeEl.style.display = "flex";
+    }
+    function hideNotice() {
+      noticeEl.style.display = "none";
+    }
+
+    // iOS Safari の自動再生ブロック（NotAllowedError）対策。
+    // 押した瞬間に play() を呼べば同じ要素は必ず再生できるので、巨大な▶を出す。
+    const tapToPlayEl = document.getElementById("tapToPlay");
+    function showTapToPlay() {
+      if (currentMode !== "mp4") return;
+      tapToPlayEl.style.display = "flex";
+    }
+    function hideTapToPlay() {
+      tapToPlayEl.style.display = "none";
+    }
+    function requestPlay() {
+      const p = mp4Video.play();
+      if (p && p.catch) {
+        p.catch(() => {
+          if (currentMode !== "mp4") return;
+          setMp4Status("▶️ タップして再生してください");
+          showTapToPlay();
+        });
+      }
+    }
+    tapToPlayEl.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      hideTapToPlay();
+      requestPlay();
+    });
+
+    // ---------------------------------------------------------------
+    // 再生ヘルス管理（iPhone Safari 対策）
+    //  ・音声込みの1本(muxed)が取れたら <video> 1個だけで完結させる
+    //  ・「映像だけ＋音声別」のときは video を muted にして、音声要素に
+    //    音声セッションを独占させる（iOS で音だけ鳴って映像が止まる現象の回避）
+    //  ・停滞したら自動で取り直し、同じ位置から再開する
+    // ---------------------------------------------------------------
+    let currentQuality = "";
+    let audioMissing = false;
+    let splitAudio = false;
+    let watchdogTimer = null;
+    let lastProgressWall = 0;
+    let lastProgressTime = 0;
+    let playStartedWall = 0;
+    let recoverCount = 0;
+    let pendingResumeAt = 0;
+    let lastFrameWall = 0;
+    // 復帰時に使う「最後に再生できていた位置」（error で currentTime が 0 に戻っても失わない）
+    let lastKnownPosition = 0;
+
+    function markProgress() {
+      lastProgressWall = Date.now();
+      lastProgressTime = mp4Video.currentTime;
+    }
+
+    // 実際に「映像のフレームが描画されたか」を測る（Safari 15.4+/iOS 16+ 対応）。
+    // 音だけ鳴って映像が止まっている状態を、音声の進行と取り違えないための判定。
+    function watchVideoFrames() {
+      if (!mp4Video.requestVideoFrameCallback) return;
+      const onFrame = () => {
+        lastFrameWall = Date.now();
+        if (!mp4Video.paused && !mp4Video.ended) {
+          mp4Video.requestVideoFrameCallback(onFrame);
+        }
+      };
+      mp4Video.requestVideoFrameCallback(onFrame);
+    }
+
+    function startWatchdog() {
+      markProgress();
+      clearInterval(watchdogTimer);
+      watchdogTimer = setInterval(checkPlaybackHealth, 1500);
+    }
+    function stopWatchdog() {
+      clearInterval(watchdogTimer);
+      watchdogTimer = null;
+    }
+
+    function checkPlaybackHealth() {
+      if (currentMode !== "mp4" || !currentVideoId) return;
+      const v = mp4Video;
+      if (v.paused || v.ended) { markProgress(); return; }
+
+      // まだ最初のデータが届いていない段階は「読み込み中」であって停滞ではない。
+      // /api/tube/play はURLの解決から始まるので iPhone では数秒かかることがあり、
+      // ここで停滞扱いにすると再生が始まる前に「映像が届いていません」→取り直しを
+      // 繰り返してしまう（＝再生できない案内になる）。
+      if (v.readyState < 2) {
+        markProgress();
+        if (Date.now() - playStartedWall > 25000) recoverPlayback("初期読み込みが25秒進まない");
+        return;
+      }
+
+      if (v.currentTime > lastProgressTime + 0.05) markProgress();
+
+      // 映像トラックそのものが来ていない（＝音だけ鳴っている）状態を検出
+      const noPicture = v.videoWidth === 0 && Date.now() - playStartedWall > 5000;
+      if (noPicture) {
+        setMp4Status("⚠️ 映像が届いていません（自動で取り直します）");
+        recoverPlayback("videoWidth=0（映像トラックが無い）");
+        return;
+      }
+      // フレームが描画されていない（音だけ進む）状態を検出
+      if (
+        document.visibilityState === "visible" &&
+        mp4Video.requestVideoFrameCallback &&
+        lastFrameWall > 0 &&
+        Date.now() - lastFrameWall > 5000
+      ) {
+        setMp4Status("⚠️ 映像が止まっています（自動で取り直します）");
+        recoverPlayback("映像フレームが描画されない");
+        return;
+      }
+      const waited = Date.now() - lastProgressWall;
+      if (waited > 6000) {
+        setMp4Status("⚠️ 動画の読み込みが停滞しています（もう少し待ってください）");
+        if (waited > 12000) recoverPlayback("バッファが進まない");
+      }
+    }
+
+    async function recoverPlayback(reason) {
+      if (currentMode !== "mp4" || !currentVideoId) return;
+      stopWatchdog();
+      if (recoverCount >= 2) {
+        setMp4Status("⚠️ 再生できませんでした");
+        showNotice("この動画は直接再生できませんでした", "通信が不安定か、この動画の映像形式に対応できていません。<br>「もう一度読み込む」か、埋め込みモードを試してください。");
+        return;
+      }
+      recoverCount++;
+      console.warn("recoverPlayback:", reason);
+      const at = Math.max(mp4Video.currentTime || 0, lastKnownPosition || 0);
+      setMp4Status("🔁 映像を復帰しています…（" + recoverCount + "/2）");
+      await updatePlayerSrc(true, true, at);
+    }
+
+    // 音声が別要素のときの開始・同期（muted の video と喧嘩させない）
+    function startSplitAudio() {
+      if (!splitAudio || !syncAudio.src) return;
+      if (!syncAudio.paused) return;
+      syncAudio.play().then(() => {
+        try { syncAudio.currentTime = mp4Video.currentTime; } catch (_) {}
+      }).catch(() => {
+        setMp4Status("🔈 画面をタップすると音が出ます");
+        document.addEventListener("click", startSplitAudio, { once: true });
+      });
+    }
+    function syncSplitAudio() {
+      if (!splitAudio || !syncAudio.src || syncAudio.paused) return;
+      if (Math.abs(syncAudio.currentTime - mp4Video.currentTime) > 0.45) {
+        try { syncAudio.currentTime = mp4Video.currentTime + 0.05; } catch (_) {}
+      }
+      if (syncAudio.playbackRate !== mp4Video.playbackRate) {
+        syncAudio.playbackRate = mp4Video.playbackRate;
+      }
+    }
+
+    mp4Video.addEventListener("play", startSplitAudio);
+    mp4Video.addEventListener("playing", startSplitAudio);
+    mp4Video.addEventListener("pause", () => { if (splitAudio) { try { syncAudio.pause(); } catch (_) {} } });
+    mp4Video.addEventListener("seeking", () => {
+      if (splitAudio) { try { syncAudio.currentTime = mp4Video.currentTime; } catch (_) {} }
+    });
+    mp4Video.addEventListener("timeupdate", () => {
+      if (mp4Video.currentTime > 0) lastKnownPosition = mp4Video.currentTime;
+      syncSplitAudio();
+    });
+
+    mp4Video.addEventListener("loadstart", () => setMp4Status("⏳ MP4ストリームを読み込み中..."));
+    mp4Video.addEventListener("loadedmetadata", () => {
+      setMp4Status("⏳ 動画を読み込みました。再生を準備中...");
+      if (pendingResumeAt > 0 && Math.abs(mp4Video.currentTime - pendingResumeAt) > 0.5) {
+        try { mp4Video.currentTime = pendingResumeAt; } catch (_) {}
+      }
+    });
+    mp4Video.addEventListener("canplay", () => {
+      // 音声トラックの有無（muxed かどうか）は、再生が始まってから取りに行く。
+      // タップ前に await fetch を挟むと iOS の操作権が失効するため、ここまで待つ。
+      if (currentMode === "mp4" && currentVideoId) applyMp4Meta(playerLoadId);
+      if (mp4Video.paused) {
+        setMp4Status("▶️ 再生準備完了。タップして再生");
+        showTapToPlay();
+      }
+    });
+    mp4Video.addEventListener("playing", () => {
+      hideTapToPlay();
+      playStartedWall = Date.now();
+      markProgress();
+      startWatchdog();
+      setMp4Status("🎬 再生中（自ドメイン内" + (currentQuality ? "・" + currentQuality : "") + "）" + (audioMissing ? "・音声なし" : ""));
+      hideNotice();
+      startSplitAudio();
+    });
+    mp4Video.addEventListener("waiting", () => {
+      // ここで外部の埋め込みへ自動で切り替えない（学校iPadで外部ドメインを
+      // 読みに行き、フィルター画面へ飛ばされる原因だった）。自動復帰は watchdog が行う。
+      if (!mp4Video.paused) setMp4Status("⏳ バッファリング中…");
+    });
+    mp4Video.addEventListener("stalled", () => {
+      // stalled は一時的なことが多い。すぐ警告にせず、watchdog に判断させる。
+      if (!mp4Video.paused) setMp4Status("⏳ バッファリング中…");
+    });
+    mp4Video.addEventListener("pause", () => {
+      // 埋め込み/ミラー表示中に内部で一時停止しても、MP4の状態表示を上書きしない
+      if (currentMode !== "mp4") return;
+      if (!mp4Video.ended) setMp4Status("⏸ 動画を一時停止中");
+    });
+    mp4Video.addEventListener("ended", () => { stopWatchdog(); setMp4Status("動画の再生が終了しました"); });
+    mp4Video.addEventListener("error", () => {
+      if (!mp4Video.currentSrc) return;
+      if (recoverCount < 2) { recoverPlayback("media element error"); return; }
+      stopWatchdog();
+      setMp4Status("⚠️ 再生できませんでした");
+      showNotice("この動画は直接再生できませんでした", "配信URLの有効期限切れか、元動画の制限が考えられます。<br>「もう一度読み込む」か、埋め込みモードを試してください。");
+    });
+
+    function renderCards(list) {
+      const grid = document.getElementById("videoGrid");
+      grid.innerHTML = "";
+      if (!list || list.length === 0) return;
+      list.forEach(v => {
+        const card = document.createElement("div");
+        card.className = "video-card";
+        card.onclick = () => playVideo(v.id, v.title, v.author, v.views || v.viewCount || "");
+        const thumb = v.thumbnail || `${API_BASE}/api/tube/thumb?v=${v.id}`;
+        card.innerHTML = `
+          <div class="thumb-wrap">
+            <img src="${esc(thumb)}" alt="${esc(v.title)}" loading="lazy">
+          </div>
+          <div class="card-body">
+            <div class="card-title">${esc(v.title)}</div>
+            <div class="card-author">${esc(v.author || "")}</div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    async function loadLiveEduParam() {
+      try {
+        const res = await fetch(`${API_BASE}/api/tube/edu-param`);
+        const data = await res.json();
+        if (data.ok && data.params) liveEduParam = data.params;
+      } catch (_) {}
+    }
+
+    let playerLoadId = 0;
+
+    function showFrame(url) {
+      stopWatchdog();
+      hideTapToPlay();
+      const videoEl = document.getElementById("mp4Video");
+      videoEl.style.display = "none";
+      videoEl.pause();
+      try { syncAudio.pause(); } catch (_) {}
+      hideNotice();
+      frameEl.style.display = "block";
+      frameEl.style.zIndex = "10";
+      frameEl.src = url;
+    }
+
+    function hideFrame() {
+      frameEl.style.display = "none";
+      frameEl.style.zIndex = "1";
+      frameEl.src = "about:blank";
+      document.getElementById("mp4Video").style.display = "block";
+    }
+
+    // 再生開始後に、音声トラックの有無（muxed かどうか）と画質だけ取りに行く。
+    // /api/tube/play が解決済みなので、ここはサーバーのキャッシュから即返る。
+    let metaLoadId = -1;
+    async function applyMp4Meta(loadId) {
+      if (!currentVideoId || currentMode !== "mp4") return;
+      if (metaLoadId === loadId) return;
+      metaLoadId = loadId;
+      const audioEl = document.getElementById("syncAudio");
+      try {
+        const res = await fetch(`${API_BASE}/api/tube/stream-info?v=${encodeURIComponent(currentVideoId)}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (loadId !== playerLoadId || currentMode !== "mp4") return;
+        if (data.eduEmbedUrl) currentEduEmbedUrl = data.eduEmbedUrl;
+        currentQuality = data.quality || "";
+        audioMissing = !!data.noAudio;
+        // 映像だけのストリーム（muxed でない）のときだけ音声を別要素で鳴らす。
+        // その場合は video を muted にして音声セッションを audio 側へ渡す。
+        if (data.muxed === false && data.audioUrl) {
+          const u = /^https?:\/\//i.test(data.audioUrl) ? data.audioUrl : (API_BASE || window.location.origin) + data.audioUrl;
+          if (audioEl.getAttribute("src") !== u) {
+            splitAudio = true;
+            mp4Video.muted = true;
+            audioEl.src = u;
+            try { audioEl.load(); } catch (_) {}
+            startSplitAudio();
+          }
+        }
+        // 画質ラベルが後から分かった場合は、再生中の表示をそのまま更新する
+        if (!mp4Video.paused) {
+          setMp4Status("🎬 再生中（自ドメイン内" + (currentQuality ? "・" + currentQuality : "") + "）" + (audioMissing ? "・音声なし" : ""));
+        }
+      } catch (_) {
+        // メタ情報が取れなくても、映像自体は /api/tube/play 経由で再生できている
+      }
+    }
+
+    async function updatePlayerSrc(autoplay = true, refresh = false, resumeAt = 0) {
+      const loadId = ++playerLoadId;
+      const videoEl = document.getElementById("mp4Video");
+      const audioEl = document.getElementById("syncAudio");
+      const statusSpan = document.getElementById("currentStatus");
+
+      if (!currentVideoId) {
+        setMp4Status("✨ 準備完了 · 動画を選んでください");
+        return;
+      }
+
+      if (currentMode === "mp4") {
+        hideFrame();
+        hideNotice();
+        hideTapToPlay();
+        stopWatchdog();
+        pendingResumeAt = resumeAt > 0 ? resumeAt : 0;
+        splitAudio = false;
+        metaLoadId = -1;
+        videoEl.pause();
+        try { syncAudio.pause(); } catch (_) {}
+        audioEl.removeAttribute("src");
+        try { audioEl.load(); } catch (_) {}
+        videoEl.removeAttribute("src");
+        try { videoEl.load(); } catch (_) {}
+        videoEl.muted = false;
+        videoEl.poster = `${API_BASE}/api/tube/thumb?v=${currentVideoId}`;
+        statusSpan.textContent = "⏳ MP4ストリーム接続中...";
+
+        // ⚠ iPhone Safari は「タップと同じタスク内に呼んだ play()」しか許可しない。
+        //    ここで await fetch('/api/tube/stream-info') を挟むと、その間にユーザー操作権が
+        //    失効して play() が NotAllowedError になり、`⏳ バッファリング中` のまま止まる。
+        //    そこで <video src> は自ドメインの /api/tube/play（解決して 302 する入口）にして、
+        //    この関数の同期部分で play() まで呼び切る（await より前）。
+        //    音声トラックの有無などのメタ情報は再生開始（canplay）後に取りに行く。
+        const absolute = (u) => (/^https?:\/\//i.test(u) ? u : (API_BASE || window.location.origin) + (u.startsWith("/") ? u : "/" + u));
+        const playUrl = absolute(`/api/tube/play?v=${encodeURIComponent(currentVideoId)}${refresh ? "&refresh=1" : ""}&t=${Date.now()}`);
+        videoEl.src = playUrl;
+        playStartedWall = Date.now();
+        lastFrameWall = Date.now();
+        watchVideoFrames();
+        startWatchdog();
+        if (autoplay) {
+          requestPlay();
+        } else {
+          statusSpan.textContent = "▶️ タップして再生してください";
+          showTapToPlay();
+        }
+        return;
+      }
+
+      if (currentMode === "embed") {
+        // 埋め込み再生は「自ドメインのプレイヤー（/tube/embed.html）」を iframe で埋め込む。
+        // YouTube公式の埋め込みは、プロキシ経由でもプレイヤー内部の通信が通らず
+        // 再生が始まらないことが多いため、確実に再生できる自前プレイヤーを使う。
+        showFrame(`${API_BASE}/tube/embed.html?v=${encodeURIComponent(currentVideoId)}`);
+        statusSpan.textContent = "🎥 埋め込み再生（自ドメイン）";
+        return;
+      }
+
+      if (currentMode === "edu") {
+        let eduUrl = currentEduEmbedUrl;
+        if (!eduUrl) {
+          try {
+            const res = await fetch(`${API_BASE}/api/tube/stream-info?v=${encodeURIComponent(currentVideoId)}${refresh ? "&refresh=1" : ""}`, { cache: "no-store" });
+            const data = await res.json();
+            if (loadId !== playerLoadId) return;
+            eduUrl = data.eduEmbedUrl || "";
+            if (eduUrl) currentEduEmbedUrl = eduUrl;
+          } catch (_) {}
+        }
+        if (!eduUrl) {
+          const params = (await (async () => { await loadLiveEduParam(); return liveEduParam; })()) || "";
+          eduUrl = `https://www.youtubeeducation.com/embed/${currentVideoId}${params}${params ? "&" : "?"}playlist=${currentVideoId}`;
+        }
+        showFrame(proxied(eduUrl));
+        statusSpan.textContent = "🎓 学校iPad (Education・自ドメイン経由)";
+        return;
+      }
+
+      // 各種ミラー（しあTube / わかめTube / YukiTube / YouTube＋）は
+      // すべて自ドメインの /api/tube/mirror ページ（中のiframeも自ドメインプロキシ経由）
+      const mirrorMap = {
+        shiatube: "shiatube",
+        wakametube: "wakametube",
+        yukitube: "yukitube",
+        youtubeplus: "youtubeplus",
+        proxy: "shiatube"
+      };
+      const svc = mirrorMap[currentMode];
+      if (svc) {
+        showFrame(`${API_BASE}/api/tube/mirror/${svc}?v=${encodeURIComponent(currentVideoId)}`);
+        statusSpan.textContent = "🛡️ ミラープレイヤー（自ドメイン経由）";
+      }
+    }
+
+    function playVideo(id, title, author, views) {
+      currentVideoId = id;
+      currentEduEmbedUrl = "";
+      recoverCount = 0;
+      pendingResumeAt = 0;
+      lastKnownPosition = 0;
+      document.getElementById("currentTitle").textContent = title;
+      document.getElementById("currentAuthor").textContent = author || "YouTube";
+      document.getElementById("currentViews").textContent = views || "";
+      updatePlayerSrc(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function switchPlayerMode(mode) {
+      currentMode = mode;
+      ["Edu", "Mp4", "Embed", "Sia", "Wakame", "Yuki", "YtPlus", "Proxy"].forEach(m => {
+        const btn = document.getElementById("btnMode" + m);
+        if (btn) btn.style.background = "#27272a";
+      });
+      const activeMap = {
+        edu: "btnModeEdu",
+        mp4: "btnModeMp4",
+        embed: "btnModeEmbed",
+        shiatube: "btnModeSia",
+        wakametube: "btnModeWakame",
+        yukitube: "btnModeYuki",
+        youtubeplus: "btnModeYtPlus"
+      };
+      const activeBtn = document.getElementById(activeMap[mode]);
+      if (activeBtn) activeBtn.style.background = "#0284c7";
+      updatePlayerSrc(true);
+    }
+
+    function openTensaiProxy() {
+      window.open(`${API_BASE}/api/proxy?url=${encodeURIComponent("https://www.youtube-nocookie.com/embed/" + currentVideoId)}`, "_blank");
+    }
+
+    function openExternalPip() {
+      // 外部（YouTube）ではなく自ドメインの全画面プレイヤーを開く
+      window.open(`${API_BASE}/tube/embed.html?v=${encodeURIComponent(currentVideoId)}`, "_blank");
+    }
+
+    function copyShareUrl() {
+      const url = `https://youtu.be/${currentVideoId}`;
+      navigator.clipboard.writeText(url).then(() => alert("動画リンクをコピーしました: " + url));
+    }
+
+    async function searchVideos() {
+      const q = document.getElementById("searchInput").value.trim();
+      if (!q) return;
+      document.getElementById("resultsHeader").textContent = `「${q}」の検索結果`;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/tube/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        if (data.videos && data.videos.length > 0) {
+          renderCards(data.videos);
+        } else {
+          alert("検索結果が見つかりませんでした。別のキーワードでお試しください。");
+        }
+      } catch (e) {
+        console.warn("Search error:", e);
+        alert("動画検索中にエラーが発生しました。");
+      }
+    }
+
+    function toggleStealth() {
+      const overlay = document.getElementById("panicOverlay");
+      overlay.style.display = (overlay.style.display === "flex") ? "none" : "flex";
+      if (overlay.style.display === "flex") {
+        frameEl.src = "about:blank";
+      } else {
+        updatePlayerSrc(false, false, mp4Video.currentTime || 0);
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") toggleStealth();
+    });
+
+    document.getElementById("noticeRetry").addEventListener("click", () => {
+      hideNotice();
+      recoverCount = 0;
+      updatePlayerSrc(true, true, 0);
+    });
+
+    // 初期ロード
+    const urlParams = new URLSearchParams(window.location.search);
+    const vParam = urlParams.get("v");
+    const qParam = urlParams.get("q");
+    const modeParam = (urlParams.get("mode") || "").toLowerCase();
+    if (["mp4", "embed", "edu", "shiatube", "wakametube", "yukitube", "youtubeplus"].includes(modeParam)) {
+      switchPlayerMode(modeParam);
+    }
+
+    if (vParam) {
+      currentVideoId = vParam;
+      updatePlayerSrc(true);
+    } else {
+      setMp4Status("✨ 準備完了 · 動画を検索または下のリストから選んでください");
+    }
+
+    if (qParam) {
+      document.getElementById("searchInput").value = qParam;
+      searchVideos();
+    } else {
+      fetch(`${API_BASE}/api/tube/search?q=アニメ+ゲーム+音楽+BGM`)
+        .then(r => r.json())
+        .then(d => {
+          if (d.videos && d.videos.length > 0) {
+            renderCards(d.videos);
+          } else {
+            renderCards(INITIAL_VIDEOS);
+          }
+        })
+        .catch(() => renderCards(INITIAL_VIDEOS));
+    }
+  </script>
+</body>
+</html>
