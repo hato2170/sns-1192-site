@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f17">
-<title>myyajuu 稼働状況</title>
+<title>野獣撲滅委員会ニガ支部 稼働状況</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: #0b0f17; color: #e6edf7; }
@@ -82,7 +82,7 @@
 
 <div class="topbar">
   <div>
-    <h1>🦉 myyajuu 稼働状況</h1>
+    <h1>🦉 野獣撲滅委員会ニガ支部 稼働状況</h1>
     <div class="sub" id="updatedAt">読み込み中…</div>
   </div>
   <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
@@ -95,7 +95,7 @@
 
 <div id="summary">
   <div id="summaryTitle"><span class="spin"></span> 確認しています…</div>
-  <div id="summaryDetail">みゃーじゅう本体と、みゃーじゅうに関係するサーバー・DBの状態を測っています。</div>
+  <div id="summaryDetail">野獣撲滅委員会ニガ支部の本体と、それに関係するサーバー・DBの状態を測っています。</div>
   <div class="counts">
     <span class="chip"><i class="lamp-chip blue"></i>青 <b id="cntBlue">-</b></span>
     <span class="chip"><i class="lamp-chip yellow"></i>黄 <b id="cntYellow">-</b></span>
@@ -104,8 +104,8 @@
 </div>
 
 <div class="card">
-  <h2>myyajuu の構成図（色は現在の状態）</h2>
-  <svg id="topology" viewBox="0 0 360 520" role="img" aria-label="myyajuuのシステム構成図"></svg>
+  <h2>野獣撲滅委員会ニガ支部の構成図（色は現在の状態）</h2>
+  <svg id="topology" viewBox="0 0 360 520" role="img" aria-label="野獣撲滅委員会ニガ支部のシステム構成図"></svg>
   <div class="legend">
     <span><i class="lamp-chip blue"></i>青: 正常 (HTTP 200 / DB OK)</span>
     <span><i class="lamp-chip yellow"></i>黄: 起動中・混雑 (Cold Start / Degraded)</span>
@@ -125,7 +125,7 @@
 
 <div class="foot">
   ・自動更新は30秒ごと。<br>
-  ・このページは myyajuu 専用です（もこりの全機能・北里・放射線クイズはここには出しません）。<br>
+  ・このページは 野獣撲滅委員会ニガ支部 専用です（もこりの全機能・北里・放射線クイズはここには出しません）。<br>
   ・CORS 非対応のサイト（Static Site など）は「到達できたか」で判定しています。
 </div>
 
@@ -203,12 +203,12 @@
     { id: "client", x: 12, y: 26, w: 168, h: 44, label: "Client (iPhone / iPad)", sub: "Safari / タブレット", link: null },
     { id: "sw", x: 188, y: 26, w: 160, h: 44, label: "sns.html", sub: "5回タップの隠しページ", link: null },
 
-    { id: "myyajuu", x: 12, y: 132, w: 168, h: 44, label: "myyajuu01", sub: "Static Site（本番）", link: B.myyajuu + "/index.html" },
+    { id: "myyajuu", x: 12, y: 132, w: 168, h: 44, label: "野獣撲滅委員会ニガ支部", sub: "myyajuu01（Static Site・本番）", link: B.myyajuu + "/index.html" },
     { id: "usa", x: 188, y: 132, w: 160, h: 44, label: "usa-1192", sub: "予備ミラー", link: B.usa + "/index.html" },
 
     { id: "filterexit", x: 12, y: 238, w: 336, h: 44, label: "filterexit", sub: "予備API・避難先（学習ノート）", link: B.filterexit },
 
-    { id: "worker", x: 12, y: 344, w: 168, h: 44, label: "myyajuu-ai-worker", sub: "Cloudflare Worker", link: B.worker + "/" },
+    { id: "worker", x: 12, y: 344, w: 168, h: 44, label: "AIおしゃべり基盤", sub: "myyajuu-ai-worker", link: B.worker + "/" },
     { id: "mokoriApi", x: 188, y: 344, w: 160, h: 44, label: "mokori01 /api/*", sub: "連携API・AI代替", link: B.mokori + "/api/health" },
 
     { id: "d1", x: 12, y: 450, w: 110, h: 44, label: "Cloudflare D1", sub: "AI usage", link: null },
@@ -333,7 +333,7 @@
     const s = state.services;
     const h = s.mokori && s.mokori.body;
 
-    box.appendChild(rowFor("みゃーじゅう本体（myyajuu01）", "Static Site / sns.html・ゲーム広場", s.myyajuu, B.myyajuu + "/index.html"));
+    box.appendChild(rowFor("野獣撲滅委員会ニガ支部の本体（myyajuu01）", "Static Site / sns.html・ゲーム広場", s.myyajuu, B.myyajuu + "/index.html"));
     box.appendChild(rowFor("予備ミラー（usa-1192）", "Static Site / 同じ中身", s.usa, B.usa + "/index.html"));
     box.appendChild(rowFor("予備API・避難先（filterexit）", "Node Web Service / APIの逃げ道", s.filterexit, B.filterexit));
     box.appendChild(rowFor("AIおしゃべり基盤（myyajuu-ai-worker）", "Cloudflare Worker / AIの受け口", s.worker, B.worker + "/"));
@@ -370,7 +370,7 @@
         ? notes.join(" ")
         : "無料プランのスリープ復帰中か、DBが混み合っています。少し待つと戻ります。";
     } else {
-      title.innerHTML = '<i class="lamp-chip blue"></i> ✅ みゃーじゅうは正常に動いています';
+      title.innerHTML = '<i class="lamp-chip blue"></i> ✅ 野獣撲滅委員会ニガ支部は正常に動いています';
       detail.textContent = "本体・ミラー・予備API・AI基盤・連携APIの全 " + blue + " 件が正常です。";
     }
   }
