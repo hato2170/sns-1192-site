@@ -52,7 +52,7 @@ self.addEventListener("activate", (event) => {
 
 function isCacheable(request, url) {
   if (request.method !== "GET") return false;
-  // 別オリジン（Firebase, mokori01, gstatic, YouTube 等）は一切触らない
+  // 別オリジン（Firebase, myyajuu-media, gstatic, YouTube 等）は一切触らない
   if (url.origin !== self.location.origin) return false;
   // APIは絶対にキャッシュしない
   if (url.pathname.indexOf("/api/") === 0) return false;
